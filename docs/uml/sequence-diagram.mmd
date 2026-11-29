@@ -1,0 +1,156 @@
+---
+title: Sequence Diagram — Sistem Aset Pinjam
+---
+sequenceDiagram
+    %% ═══════════════════════════════════════
+    %% SKENARIO 1 — Pengajuan Peminjaman Sukses
+    %% ═══════════════════════════════════════
+
+    actor Peminjam as P
+    participant KatalogAset as K
+    participant Aset as A
+    participant Peminjaman as PN
+    participant JadwalPeminjaman as J
+
+    Note over P,J: Skenario 1 — Pengajuan Peminjaman Sukses
+
+    P->>K: cari(kode)
+    K-->>P: aset
+
+    P->>A: bisaDipinjam()
+    A-->>P: true
+
+    P->>PN: new Peminjaman(id, peminjam, aset, mulai, selesai)
+    PN-->>P: peminjaman
+
+    P->>J: ajukan(peminjaman)
+    activate J
+
+    J->>J: bentrok(peminjaman)
+    Note right of J: loop tiap Peminjaman di daftar<br/>cek kode aset & tumpang tindih waktu<br/>hasil: false (tidak bentrok)
+
+    J->>J: hitung laptop aktif peminjam
+    Note right of J: jika aset = LAPTOP<br/>jumlah < kuota ✔
+
+    J->>J: tambah(peminjaman)
+    J-->>P: (selesai — peminjaman masuk jadwal)
+    deactivate J
+
+    %% ═══════════════════════════════════════
+    %% SKENARIO 2 — Bentrok Waktu
+    %% ═══════════════════════════════════════
+
+    Note over P,J: Skenario 2 — Bentrok Waktu (PeminjamanBentrokException)
+
+    P->>PN: new Peminjaman(id2, peminjam, aset, mulai2, selesai2)
+    PN-->>P: peminjaman2
+
+    P->>J: ajukan(peminjaman2)
+    activate J
+
+    J->>J: bentrok(peminjaman2)
+    Note right of J: loop tiap Peminjaman di daftar<br/>tumpang tindih ditemukan → true!
+
+    J--xP: throw PeminjamanBentrokException
+    Note right of J: "aset sudah dipesan<br/>pada rentang waktu tersebut"
+    deactivate J
+
+    %% ═══════════════════════════════════════
+    %% SKENARIO 3 — Kuota Laptop Habis
+    %% ═══════════════════════════════════════
+
+    Note over P,J: Skenario 3 — Kuota Laptop Habis (KuotaHabisException)
+
+    P->>J: ajukan(peminjamanLaptop)
+    activate J
+
+    J->>J: bentrok(peminjamanLaptop) → false
+    J->>J: hitung laptop aktif peminjam
+    Note right of J: jumlah >= kuota
+
+    J--xP: throw KuotaHabisException
+    Note right of J: "kuota laptop aktif sudah penuh"
+    deactivate J
+
+    %% ═══════════════════════════════════════
+    %% SKENARIO 4 — POST /api/aset (Sukses)
+    %% ═══════════════════════════════════════
+
+    Note over Client,AR: Skenario 4 — Buat Aset via REST API (201 Created)
+
+    actor Client as Client
+    participant AsetController as AC
+    participant AsetService as AS
+    participant AsetRepository as AR
+    participant AsetFactory as AF
+
+    Client->>AC: POST /api/aset {jenis, kode, nama, ...}
+    activate AC
+
+    AC->>AS: buat(AsetRequest)
+    activate AS
+
+    AS->>AR: cariByKode(kode)
+    AR-->>AS: Optional.empty()
+
+    AS->>AF: buat(jenis, kode, nama, atribut...)
+    AF-->>AS: aset
+
+    AS->>AR: simpan(aset)
+    AR-->>AS: ok
+
+    AS-->>AC: AsetResponse
+    deactivate AS
+
+    AC-->>Client: 201 Created — AsetResponse
+    deactivate AC
+
+    %% ═══════════════════════════════════════
+    %% SKENARIO 5 — Kode Sudah Ada (409)
+    %% ═══════════════════════════════════════
+
+    Note over Client,AR: Skenario 5 — Kode Sudah Ada (409 Conflict)
+
+    participant GlobalExceptionHandler as GEH
+
+    Client->>AC: POST /api/aset {kode: "sudah-ada", ...}
+    activate AC
+
+    AC->>AS: buat(AsetRequest)
+    activate AS
+
+    AS->>AR: cariByKode("sudah-ada")
+    AR-->>AS: Optional~Aset~ (ada!)
+
+    AS--xAC: throw AsetSudahAdaException
+    deactivate AS
+
+    AC->>GEH: handle(AsetSudahAdaException)
+    GEH-->>AC: KesalahanApi {status=409, pesan}
+
+    AC-->>Client: 409 Conflict — KesalahanApi
+    deactivate AC
+
+    %% ═══════════════════════════════════════
+    %% SKENARIO 6 — Tidak Ditemukan (404)
+    %% ═══════════════════════════════════════
+
+    Note over Client,AR: Skenario 6 — Aset Tidak Ditemukan (404 Not Found)
+
+    Client->>AC: GET /api/aset/{kode}
+    activate AC
+
+    AC->>AS: cari(kode)
+    activate AS
+
+    AS->>AR: cariByKode(kode)
+    AR-->>AS: Optional.empty()
+
+    AS--xAC: throw AsetTidakDitemukanException
+    deactivate AS
+
+    AC->>GEH: handle(AsetTidakDitemukanException)
+    GEH-->>AC: KesalahanApi {status=404, pesan}
+
+    AC-->>Client: 404 Not Found — KesalahanApi
+    deactivate AC
