@@ -1,8 +1,14 @@
 @startuml sequence-diagram
-title Sequence Diagram — Pengajuan Peminjaman\n(skenario sukses & skenario bentrok)
+title Sequence Diagram — Sistem Aset Pinjam\n(skenario domain & skenario API)
 
 skinparam sequenceMessageAlign center
 skinparam responseMessageBelowArrow true
+
+' ═══════════════════════════════════════════════
+' BAGIAN 1 — PENGAJUAN PEMINJAMAN (domain layer)
+' ═══════════════════════════════════════════════
+
+== Skenario 1: Pengajuan Peminjaman Sukses ==
 
 actor Peminjam as P
 participant "JadwalPeminjaman" as J
@@ -10,8 +16,6 @@ participant "Peminjaman baru" as PN
 participant "Peminjaman ada" as PA
 participant "KatalogAset" as K
 participant "Aset" as A
-
-== Skenario Sukses ==
 
 P -> K : cari(kode)
 activate K
@@ -31,31 +35,31 @@ deactivate PN
 P -> J : ajukan(peminjaman)
 activate J
 
-J -> J : bentrok(peminjaman)
-activate J
-    loop setiap Peminjaman di daftar
-        J -> PA : getAset().getKode()
-        PA --> J : kodeAset
-        alt kode aset sama
-            J -> PA : getMulai(), getSelesai()
-            PA --> J : waktuAda
-            J -> J : cek tumpang tindih interval
+    J -> J : bentrok(peminjaman)
+    activate J
+        loop setiap Peminjaman di daftar
+            J -> PA : getAset().getKode()
+            PA --> J : kodeAset
+            alt kode aset sama
+                J -> PA : getMulai(), getSelesai()
+                PA --> J : waktuAda
+                J -> J : cek tumpang tindih interval
+            end
         end
+        J --> J : false (tidak bentrok)
+    deactivate J
+
+    alt aset = LAPTOP
+        J -> J : hitung laptop aktif peminjam
+        note right : kuota = Varian.aktif().kuotaLaptop\nstatus DISETUJUI atau DIPINJAM
+        J --> J : jumlah < kuota ✔
     end
-    J --> J : false (tidak bentrok)
+
+    J -> J : tambah(peminjaman)
+J --> P : (selesai — peminjaman masuk jadwal)
 deactivate J
 
-alt aset = LAPTOP
-    J -> J : hitung laptop aktif peminjam
-    note right : kuota = 1 (NIM akhir 8)\nstatus DISETUJUI atau DIPINJAM
-    J --> J : jumlah < kuota ✔
-end
-
-J -> J : tambah(peminjaman)
-J --> P : (selesai, peminjaman masuk jadwal)
-deactivate J
-
-== Skenario Bentrok (fragmen alt) ==
+== Skenario 2: Bentrok Waktu (PeminjamanBentrokException) ==
 
 P -> PN : new Peminjaman(id2, peminjam, aset, mulai2, selesai2)
 activate PN
@@ -65,25 +69,123 @@ deactivate PN
 P -> J : ajukan(peminjaman2)
 activate J
 
-J -> J : bentrok(peminjaman2)
-activate J
-    loop setiap Peminjaman di daftar
-        J -> PA : getAset().getKode()
-        PA --> J : kodeAset
-        alt kode aset sama
-            J -> PA : getMulai(), getSelesai()
-            PA --> J : waktuAda
-            J -> J : cek tumpang tindih interval
+    J -> J : bentrok(peminjaman2)
+    activate J
+        loop setiap Peminjaman di daftar
+            J -> PA : getAset().getKode()
+            PA --> J : kodeAset
+            alt kode aset sama
+                J -> PA : getMulai(), getSelesai()
+                PA --> J : waktuAda
+                J -> J : tumpang tindih ditemukan
+            end
         end
-    end
-deactivate J
+        J --> J : true (bentrok!)
+    deactivate J
 
-alt bentrok ditemukan
     J --x P : throw PeminjamanBentrokException\n"aset sudah dipesan pada rentang waktu tersebut"
-else tidak bentrok (dan laptop melebihi kuota)
-    J --x P : throw KuotaHabisException\n"kuota laptop aktif sudah penuh"
-end
 
 deactivate J
+
+== Skenario 3: Kuota Laptop Habis (KuotaHabisException) ==
+
+P -> J : ajukan(peminjamanLaptop)
+activate J
+
+    J -> J : bentrok(peminjamanLaptop) → false
+    J -> J : hitung laptop aktif peminjam
+    note right : jumlah >= kuota
+    J --x P : throw KuotaHabisException\n"kuota laptop aktif sudah penuh"
+
+deactivate J
+
+newpage
+
+' ═══════════════════════════════════════════════
+' BAGIAN 2 — API REST (HTTP layer, module api)
+' ═══════════════════════════════════════════════
+
+== Skenario 4: Buat Aset via REST API (POST /api/aset) ==
+
+actor "Client HTTP" as C
+participant "AsetController" as AC
+participant "AsetService" as AS
+participant "AsetRepository" as AR
+participant "AsetFactory" as AF
+
+C -> AC : POST /api/aset\n{jenis, kode, nama, ...}
+activate AC
+
+    AC -> AS : buat(AsetRequest)
+    activate AS
+
+        AS -> AR : cariByKode(kode)
+        activate AR
+        AR --> AS : Optional.empty()
+        deactivate AR
+
+        AS -> AF : buat(jenis, kode, nama, atribut...)
+        activate AF
+        AF --> AS : aset
+        deactivate AF
+
+        AS -> AR : simpan(aset)
+        activate AR
+        AR --> AS : (ok)
+        deactivate AR
+
+        AS --> AC : AsetResponse
+    deactivate AS
+
+    AC --> C : 201 Created\nAsetResponse{kode, nama, jenis, status, kondisi}
+deactivate AC
+
+== Skenario 5: Buat Aset — Kode Sudah Ada (409 Conflict) ==
+
+C -> AC : POST /api/aset\n{kode: "sudah-ada", ...}
+activate AC
+
+    AC -> AS : buat(AsetRequest)
+    activate AS
+
+        AS -> AR : cariByKode("sudah-ada")
+        activate AR
+        AR --> AS : Optional<Aset> (ada!)
+        deactivate AR
+
+        AS --x AC : throw AsetSudahAdaException
+    deactivate AS
+
+    AC -> "GlobalExceptionHandler" : handle(AsetSudahAdaException)
+    activate "GlobalExceptionHandler"
+    "GlobalExceptionHandler" --> AC : KesalahanApi{status=409, pesan=...}
+    deactivate "GlobalExceptionHandler"
+
+    AC --> C : 409 Conflict\nKesalahanApi
+deactivate AC
+
+== Skenario 6: Ambil Aset — Tidak Ditemukan (404 Not Found) ==
+
+C -> AC : GET /api/aset/{kode}
+activate AC
+
+    AC -> AS : cari(kode)
+    activate AS
+
+        AS -> AR : cariByKode(kode)
+        activate AR
+        AR --> AS : Optional.empty()
+        deactivate AR
+
+        AS --x AC : throw AsetTidakDitemukanException
+    deactivate AS
+
+    AC -> "GlobalExceptionHandler" : handle(AsetTidakDitemukanException)
+    activate "GlobalExceptionHandler"
+    "GlobalExceptionHandler" --> AC : KesalahanApi{status=404, pesan=...}
+    deactivate "GlobalExceptionHandler"
+
+    AC --> C : 404 Not Found\nKesalahanApi
+deactivate AC
 
 @enduml
