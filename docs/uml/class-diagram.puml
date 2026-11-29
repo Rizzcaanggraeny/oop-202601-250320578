@@ -1,0 +1,216 @@
+@startuml class-diagram
+title Class Diagram — Sistem Aset Pinjam\n(id.ac.upb.asetpinjam)
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+' ─────────────── PACKAGE model ───────────────
+package "model" {
+
+    enum JenisAset {
+        RUANG
+        LAPTOP
+        ALAT_LAB
+    }
+
+    enum StatusAset {
+        TERSEDIA
+        DIPINJAM
+        RUSAK
+    }
+
+    enum Kondisi {
+        BAIK
+        RUSAK_RINGAN
+        RUSAK_BERAT
+    }
+
+    enum StatusPeminjaman {
+        DIAJUKAN
+        DISETUJUI
+        DITOLAK
+        DIBATALKAN
+        DIPINJAM
+        TERLAMBAT
+        DIKEMBALIKAN
+    }
+
+    enum TingkatRisiko {
+        RENDAH
+        SEDANG
+        TINGGI
+    }
+
+    abstract class Aset {
+        - kode : String
+        - nama : String
+        - status : StatusAset
+        - kondisi : Kondisi
+        + getKode() : String
+        + getNama() : String
+        + getStatus() : StatusAset
+        + getKondisi() : Kondisi
+        + setNama(nama : String) : void
+        + setStatus(status : StatusAset) : void
+        + setKondisi(kondisi : Kondisi) : void
+        + bisaDipinjam() : boolean
+        + getJenis() : JenisAset
+        + {abstract} hitungDenda(hariTerlambat : int) : long
+        # validasiHariTerlambat(hariTerlambat : int) : void
+    }
+
+    class Ruang {
+        - kapasitas : int
+        + getKapasitas() : int
+        + getJenis() : JenisAset
+        + hitungDenda(hariTerlambat : int) : long
+    }
+
+    class Laptop {
+        - spesifikasi : String
+        - nomorInventaris : String
+        + getSpesifikasi() : String
+        + getNomorInventaris() : String
+        + getJenis() : JenisAset
+        + hitungDenda(hariTerlambat : int) : long
+    }
+
+    class AlatLab {
+        - laboratorium : String
+        - tingkatRisiko : TingkatRisiko
+        + getLaboratorium() : String
+        + getTingkatRisiko() : TingkatRisiko
+        + getJenis() : JenisAset
+        + hitungDenda(hariTerlambat : int) : long
+    }
+
+    record Peminjam {
+        + id : String
+        + nama : String
+    }
+
+    class Peminjaman {
+        - id : String
+        - mulai : LocalDateTime
+        - selesai : LocalDateTime
+        - status : StatusPeminjaman
+        + getId() : String
+        + getPeminjam() : Peminjam
+        + getAset() : Aset
+        + getMulai() : LocalDateTime
+        + getSelesai() : LocalDateTime
+        + getStatus() : StatusPeminjaman
+        + setStatusDariPenyimpanan(status : StatusPeminjaman) : void
+        + ubahStatus(baru : StatusPeminjaman) : void
+    }
+
+    Aset <|-- Ruang
+    Aset <|-- Laptop
+    Aset <|-- AlatLab
+
+    Aset "1" -- "1" StatusAset : status
+    Aset "1" -- "1" Kondisi : kondisi
+    Aset "1" -- "1" JenisAset : jenis
+    AlatLab "1" -- "1" TingkatRisiko : tingkatRisiko
+
+    Peminjaman "1" o-- "1" Peminjam : peminjam
+    Peminjaman "1" o-- "1" Aset : aset
+    Peminjaman "1" -- "1" StatusPeminjaman : status
+}
+
+' ─────────────── PACKAGE kontrak ───────────────
+package "kontrak" {
+
+    interface DapatDipinjam {
+        + bisaDipinjam() : boolean
+    }
+
+    interface AturanDenda {
+        + hitung(aset : Aset, hariTerlambat : int) : long
+    }
+}
+
+Aset ..|> DapatDipinjam
+
+' ─────────────── PACKAGE denda ───────────────
+package "denda" {
+
+    class DendaFlat {
+        + hitung(aset : Aset, hariTerlambat : int) : long
+    }
+
+    class DendaProgresif {
+        + hitung(aset : Aset, hariTerlambat : int) : long
+    }
+
+    class LayananDenda {
+        - aturan : AturanDenda
+        + LayananDenda(aturan : AturanDenda)
+        + hitung(aset : Aset, hariTerlambat : int) : long
+    }
+
+    DendaFlat ..|> AturanDenda
+    DendaProgresif ..|> AturanDenda
+    LayananDenda o-- AturanDenda : aturan
+}
+
+' ─────────────── PACKAGE katalog ───────────────
+package "katalog" {
+
+    class KatalogAset {
+        - daftar : List<Aset>
+        + tambah(aset : Aset) : void
+        + semua() : List<Aset>
+        + cari(kata : String) : List<Aset>
+        + cari(kata : String, jenis : JenisAset) : List<Aset>
+    }
+
+    KatalogAset "1" *-- "0..*" Aset : daftar
+}
+
+' ─────────────── PACKAGE jadwal ───────────────
+package "jadwal" {
+
+    class JadwalPeminjaman {
+        - daftar : List<Peminjaman>
+        - kuotaLaptop : int
+        + tambah(p : Peminjaman) : void
+        + bentrok(baru : Peminjaman) : boolean
+        + semuaUrutMulai() : List<Peminjaman>
+        + perAset() : Map<String, List<Peminjaman>>
+        + hapus(id : String) : boolean
+        + ajukan(baru : Peminjaman) : void
+        # kuotaLaptop() : int
+        # daftarMutable() : List<Peminjaman>
+    }
+
+    JadwalPeminjaman "1" *-- "0..*" Peminjaman : daftar
+}
+
+' ─────────────── PACKAGE factory ───────────────
+package "factory" {
+
+    class AsetFactory {
+        - AsetFactory()
+        + {static} buat(jenis : JenisAset, kode : String, nama : String, atribut : String...) : Aset
+    }
+
+    AsetFactory ..> Aset : creates
+}
+
+' ─────────────── PACKAGE config ───────────────
+package "config" {
+
+    class Varian {
+        + nim : String
+        + nama : String
+        + dendaPerHari : int
+        + batasDurasiJam : int
+        + kuotaLaptop : int
+        + {static} aktif() : Varian
+        + {static} dariNim(nim : String, nama : String) : Varian
+    }
+}
+
+@enduml

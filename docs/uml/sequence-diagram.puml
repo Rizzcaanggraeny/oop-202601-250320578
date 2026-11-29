@@ -1,0 +1,89 @@
+@startuml sequence-diagram
+title Sequence Diagram — Pengajuan Peminjaman\n(skenario sukses & skenario bentrok)
+
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor Peminjam as P
+participant "JadwalPeminjaman" as J
+participant "Peminjaman baru" as PN
+participant "Peminjaman ada" as PA
+participant "KatalogAset" as K
+participant "Aset" as A
+
+== Skenario Sukses ==
+
+P -> K : cari(kode)
+activate K
+K --> P : aset
+deactivate K
+
+P -> A : bisaDipinjam()
+activate A
+A --> P : true
+deactivate A
+
+P -> PN : new Peminjaman(id, peminjam, aset, mulai, selesai)
+activate PN
+PN --> P : peminjaman
+deactivate PN
+
+P -> J : ajukan(peminjaman)
+activate J
+
+J -> J : bentrok(peminjaman)
+activate J
+    loop setiap Peminjaman di daftar
+        J -> PA : getAset().getKode()
+        PA --> J : kodeAset
+        alt kode aset sama
+            J -> PA : getMulai(), getSelesai()
+            PA --> J : waktuAda
+            J -> J : cek tumpang tindih interval
+        end
+    end
+    J --> J : false (tidak bentrok)
+deactivate J
+
+alt aset = LAPTOP
+    J -> J : hitung laptop aktif peminjam
+    note right : kuota = 1 (NIM akhir 8)\nstatus DISETUJUI atau DIPINJAM
+    J --> J : jumlah < kuota ✔
+end
+
+J -> J : tambah(peminjaman)
+J --> P : (selesai, peminjaman masuk jadwal)
+deactivate J
+
+== Skenario Bentrok (fragmen alt) ==
+
+P -> PN : new Peminjaman(id2, peminjam, aset, mulai2, selesai2)
+activate PN
+PN --> P : peminjaman2
+deactivate PN
+
+P -> J : ajukan(peminjaman2)
+activate J
+
+J -> J : bentrok(peminjaman2)
+activate J
+    loop setiap Peminjaman di daftar
+        J -> PA : getAset().getKode()
+        PA --> J : kodeAset
+        alt kode aset sama
+            J -> PA : getMulai(), getSelesai()
+            PA --> J : waktuAda
+            J -> J : cek tumpang tindih interval
+        end
+    end
+deactivate J
+
+alt bentrok ditemukan
+    J --x P : throw PeminjamanBentrokException\n"aset sudah dipesan pada rentang waktu tersebut"
+else tidak bentrok (dan laptop melebihi kuota)
+    J --x P : throw KuotaHabisException\n"kuota laptop aktif sudah penuh"
+end
+
+deactivate J
+
+@enduml
