@@ -52,3 +52,4 @@ Format tiap entri:
 - Alasan: Jumlah peminjaman dalam skenario ujian kecil, sehingga overhead O(n) di `bentrok` dan `perAset` tidak signifikan. Menjaga satu struktur data mengurangi kompleksitas dan risiko inkonsistensi (data ganda antara List dan Map). Kalau ke depan perlu optimasi performa, Map internal bisa ditambahkan tanpa mengubah kontrak publik.
 - Dampak ke kode: `JadwalPeminjaman` — field `daftar` bertipe `List<Peminjaman>`.
 - Tes yang membuktikan: semua tes di `Minggu07JadwalTest` dan `BatasBentrokTest`.
+

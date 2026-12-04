@@ -106,7 +106,7 @@ class BatasBentrokTest {
         assertThat(jadwal.bentrok(baru)).isTrue();
     }
 
-    // ── Tes 8: setelah hapus, rentang yang sama tidak lagi bentrok ──
+    
 
     @Test
     void setelahHapusTidakBentrokLagi() {
