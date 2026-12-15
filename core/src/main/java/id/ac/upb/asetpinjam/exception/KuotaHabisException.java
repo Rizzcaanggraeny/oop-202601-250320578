@@ -1,9 +1,9 @@
 package id.ac.upb.asetpinjam.exception;
 
-/** Minggu 9: kuota peminjaman peminjam sudah habis. Pesan harus menyebut peminjam dan kuotanya. */
+/** Peminjam sudah mencapai batas kuota laptop yang boleh dipinjam bersamaan. */
 public class KuotaHabisException extends AsetPinjamException {
 
-    public KuotaHabisException() {
-        super("TODO minggu 9: isi pesan yang jelas");
+    public KuotaHabisException(String idPeminjam, int kuota) {
+        super("Peminjam " + idPeminjam + " sudah mencapai kuota maksimum " + kuota + " laptop aktif.");
     }
 }

@@ -1,9 +1,11 @@
 package id.ac.upb.asetpinjam.exception;
 
-/** Minggu 9: perpindahan status peminjaman tidak sah. Pesan harus menyebut status asal dan tujuan. */
+import id.ac.upb.asetpinjam.model.StatusPeminjaman;
+
+/** Perpindahan status peminjaman tidak sah menurut aturan bisnis. */
 public class StatusTidakSahException extends AsetPinjamException {
 
-    public StatusTidakSahException() {
-        super("TODO minggu 9: isi pesan yang jelas");
+    public StatusTidakSahException(StatusPeminjaman asal, StatusPeminjaman tujuan) {
+        super("Perpindahan status dari " + asal + " ke " + tujuan + " tidak diizinkan.");
     }
 }
