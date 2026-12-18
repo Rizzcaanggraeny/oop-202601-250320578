@@ -23,3 +23,4 @@ public class LayananDenda {
         return aturan.hitung(aset, hariTerlambat);
     }
 }
+

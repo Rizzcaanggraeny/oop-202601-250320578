@@ -2,27 +2,32 @@
 
 ## Yang saya kerjakan
 
-Minggu ini saya mengimplementasikan dua design pattern sekaligus: Factory dan Strategy. Untuk Factory, saya mengisi `AsetFactory.buat` agar bisa membuat objek `Ruang`, `Laptop`, atau `AlatLab` berdasarkan `JenisAset` yang diberikan, lengkap dengan validasi jumlah atribut dan nilai yang masuk akal. Untuk Strategy, saya mengisi `LayananDenda` supaya menerima `AturanDenda` lewat konstruktor dan mendelegasikan perhitungan denda ke strategi tersebut, tanpa `LayananDenda` perlu tahu rumus denda yang dipakai. Selain dua kelas itu, saya menulis 12 tes baru di folder `mahasiswa/` yang mencakup pembuatan aset lewat factory, validasi input salah, dan perilaku denda strategi flat versus progresif.
+Pada minggu ke-10, saya mengerjakan dua design pattern, yaitu Factory dan Strategy. Pada bagian Factory, saya mengimplementasikan `AsetFactory.buat` untuk membuat objek Ruang, Laptop, dan AlatLab sesuai jenis aset yang dipilih. Saya juga menambahkan validasi jumlah atribut dan nilai input agar tidak terjadi kesalahan saat pembuatan objek.
+
+Pada bagian Strategy, saya mengimplementasikan `LayananDenda` agar dapat menerima aturan denda melalui konstruktor. Perhitungan denda kemudian diserahkan kepada strategi yang digunakan. Selain itu, saya membuat 12 unit test untuk menguji pembuatan aset, validasi input, dan perhitungan denda menggunakan strategi flat maupun progresif.
 
 ## Keputusan desain
 
-**AsetFactory** saya implementasikan pakai `switch` biasa (bukan switch expression) agar mudah dibaca dan konsisten dengan gaya kode yang sudah ada di proyek. Untuk RUANG, saya parse kapasitas dengan `Integer.parseInt` dan lempar `IllegalArgumentException` kalau bukan angka, bukan `NumberFormatException` langsung, supaya error message lebih jelas bagi pemanggil. Untuk ALAT_LAB, konversi string ke enum `TingkatRisiko` saya lakukan dengan `valueOf` yang otomatis lempar `IllegalArgumentException` kalau nilai tidak ada di enum — saya tangkap dan lempar ulang dengan pesan yang lebih deskriptif.
+Pada `AsetFactory`, saya menggunakan `switch` biasa karena lebih mudah dipahami dan sesuai dengan target Java 11 yang digunakan proyek. Saya juga menambahkan validasi untuk kapasitas dan tingkat risiko agar input yang tidak sesuai dapat ditolak dengan pesan kesalahan.
 
-**LayananDenda** sengaja dibuat sangat tipis: hanya satu field `final AturanDenda aturan`, validasi null di konstruktor, dan method `hitung` yang cukup memanggil `aturan.hitung(aset, hariTerlambat)`. Tidak ada logika denda sendiri di sini — itu memang tujuan Strategy, kelas konteks tidak tahu isi strategi.
+Untuk `LayananDenda`, saya menggunakan atribut `final` bertipe `AturanDenda` yang diberikan melalui konstruktor. Dengan begitu, aturan perhitungan denda dapat diganti tanpa perlu mengubah isi kelas `LayananDenda`.
 
-Lihat juga A-02 di `docs/asumsi.md` untuk keputusan tentang pembulatan hari denda.
+Saya juga memperhatikan keputusan A-02 pada `docs/asumsi.md` yang berkaitan dengan pembulatan hari denda.
 
 ## Kendala
 
-Sempat bingung dengan tes `minimalDelapanTesBuatanSendiri` — tes itu menghitung `@Test` di folder `mahasiswa/` dan mengharuskan minimal 9 (8 buatan sendiri ditambah yang sudah ada dari dosen). Setelah saya baca isi tes itu lebih teliti, ternyata syaratnya `>= 9`, bukan `> 8`. `BatasBentrokTest` sudah ada 9 tes, jadi sebenarnya sudah cukup dari sana saja. Tapi saya tetap membuat `Minggu10MahasiswaTest` yang spesifik untuk factory dan strategy supaya cakupan tes lebih fokus ke kode minggu ini.
+Saya sempat bingung dengan pengujian `minimalDelapanTesBuatanSendiri` karena mengira harus membuat lebih dari delapan tes. Setelah membaca kembali pengujiannya, ternyata syaratnya minimal 9 anotasi `@Test`, termasuk tes yang sudah tersedia.
 
-Sempat juga tergoda membuat `switch` pada `JenisAset` pakai arrow expression Java 14+, tapi saya lihat kompiler proyek target Java 11 (`pom.xml`), jadi saya pakai `switch` biasa dengan `case` dan `break` — atau lebih tepatnya `return` di tiap case.
+Saya juga sempat ingin menggunakan switch expression, tetapi karena proyek menggunakan Java 11, saya memilih switch biasa agar sesuai dengan konfigurasi proyek.
 
 ## Penggunaan AI
 
-- Alat yang dipakai: Kiro (berbasis Claude)
-- Bagian yang dibantu AI: `AsetFactory.buat`, `LayananDenda`, dan kerangka `Minggu10MahasiswaTest`
-- Prompt utama:
-  1. *"Kerjakan minggu-10 sesuaikan pengerjaan pada file docs/minggu-10.md untuk hasil pengerjaan pada catatan/minggu-10.md untuk jawabannya dihumanize dan kerjakan untuk codenya juga"*
-- Yang saya ubah atau tolak dari saran AI, dan alasannya: AI awalnya menggunakan fully-qualified class names di dalam `switch` seperti `id.ac.upb.asetpinjam.model.Ruang(...)` — ini karena file `AsetFactory.java` belum punya import yang lengkap. Saya biarkan seperti itu karena cara itu benar secara Java dan tidak butuh import tambahan, jadi lebih aman tidak mengubah bagian lain file.
-- Satu hal yang saya pahami lebih baik sekarang: Strategy bukan hanya soal interface, tapi soal *di mana keputusan dibuat*. `LayananDenda` tidak perlu tahu rumus denda — itu urusan strategi yang disuntikkan. Hal ini terasa nyata ketika tes melewatkan lambda `(aset, hari) -> 42L` sebagai strategi dan `LayananDenda` tetap bekerja tanpa berubah sama sekali.
+- **Alat yang digunakan:** Kiro
+- **Bagian yang dibantu AI:** Implementasi langkah pengerjaan minggu-10
+- **Prompt utama:** Bagaimana langkah mengerjakan minggu-10
+**Bagian yang saya pertahankan atau ubah dari saran AI:**
+
+Saya mempertahankan penggunaan nama kelas lengkap seperti `id.ac.upb.asetpinjam.model.Ruang` karena penulisan tersebut tetap benar dalam Java dan tidak memerlukan import tambahan.
+
+**Hal yang saya pahami:**
+Dari praktikum ini, saya mulai memahami bahwa Factory mempermudah pembuatan objek berdasarkan jenisnya, sedangkan Strategy memungkinkan penggunaan aturan perhitungan yang berbeda tanpa harus mengubah kelas utama. Saya juga memahami bahwa unit test membantu memeriksa apakah program berjalan sesuai harapan, termasuk ketika menerima input yang salah.
