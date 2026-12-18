@@ -7,3 +7,4 @@ public class KuotaHabisException extends AsetPinjamException {
         super("Peminjam " + idPeminjam + " sudah mencapai kuota maksimum " + kuota + " laptop aktif.");
     }
 }
+

@@ -24,3 +24,4 @@ Sempat bingung apakah `bentrok()` perlu dimodifikasi supaya mengabaikan peminjam
   1. "Kerjakan minggu-09 sesuaikan pengerjaan pada file docs/minggu-09.md"
 - Yang saya ubah dari saran AI: nama variabel disesuaikan dengan gaya kode yang sudah ada di proyek (Indonesia), tidak memakai nama seperti `allowedTransitions` tapi tetap `TRANSISI_SAH`
 - Satu hal yang saya pahami lebih baik sekarang: cara mendesain exception domain yang bersih — daripada melempar `RuntimeException` biasa, membuat hierarki exception sendiri (`AsetPinjamException` sebagai induk) membuat penanganan error di lapisan atas lebih terkontrol dan kode lebih mudah dibaca
+

@@ -7,3 +7,4 @@ public class PeminjamanBentrokException extends AsetPinjamException {
         super("Peminjaman bertabrakan dengan jadwal yang sudah ada untuk aset: " + kodeAset);
     }
 }
+

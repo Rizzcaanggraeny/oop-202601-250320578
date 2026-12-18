@@ -9,3 +9,4 @@ public class StatusTidakSahException extends AsetPinjamException {
         super("Perpindahan status dari " + asal + " ke " + tujuan + " tidak diizinkan.");
     }
 }
+

@@ -83,3 +83,4 @@ public class Peminjaman {
         this.status = baru;
     }
 }
+
